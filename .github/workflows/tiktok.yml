@@ -1,0 +1,52 @@
+name: TikTok to TikTok
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tiktok-tiktok
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install ffmpeg + libGL (only if missing)
+        run: |
+          NEED=""
+          command -v ffmpeg >/dev/null || NEED="$NEED ffmpeg"
+          ldconfig -p | grep -q "libGL.so.1" || NEED="$NEED libgl1"
+          if [ -n "$NEED" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq $NEED
+          fi
+
+      - name: Cache whisper model
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-small-v1
+
+      - run: pip install -r requirements.txt google-auth
+
+      - name: Run bot
+        run: python bot.py
+        env:
+          PYTHONUNBUFFERED: "1"
+          POST_MODE: self_only          # self_only ya inbox
+          OCR_MAX_FPS: "1"
+          OCR_MAX_FRAMES: "120"
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          TIKWM_KEY: ${{ secrets.TIKWM_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
